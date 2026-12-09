@@ -1,10 +1,11 @@
-/** Dropdown with the Import and Export actions. */
+/** Dropdown with the Add separator, Import and Export actions. */
 export class Menu {
   private readonly picker: HTMLInputElement;
 
   constructor(
     private readonly button: HTMLButtonElement,
     private readonly panel: HTMLElement,
+    onAddSeparator: () => void,
     onExport: () => void,
     onImport: (file: File) => void,
   ) {
@@ -15,7 +16,8 @@ export class Menu {
       const action = (e.target as HTMLElement).dataset.action;
       if (!action) return;
       this.toggle(false);
-      if (action === "export") onExport();
+      if (action === "separator") onAddSeparator();
+      else if (action === "export") onExport();
       else this.picker.click();
     });
     this.picker.addEventListener("change", () => {

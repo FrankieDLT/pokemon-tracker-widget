@@ -13,12 +13,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public final class Main {
     private static final Map<String, String> MIME = Map.of(
@@ -30,11 +26,8 @@ public final class Main {
             "svg", "image/svg+xml",
             "ico", "image/x-icon");
 
-    private static final Pattern ID_BODY = Pattern.compile("\"id\"\\s*:\\s*(\\d+)");
-
-    private static final Pattern IDS_BODY = Pattern.compile("\"ids\"\\s*:\\s*\\[([\\d\\s,]*)]");
-    private static final Pattern NUMBER = Pattern.compile("\\d+");
     private static final int MAX_EXPORT_BYTES = 1_000_000;
+    private static final int MAX_BOARD_BYTES = 200_000;
 
     private final Path webRoot;
     private final PokemonService pokemon;
@@ -80,36 +73,37 @@ public final class Main {
 
     private void handleSelection(HttpExchange ex) throws IOException {
         String method = ex.getRequestMethod();
-        String path = ex.getRequestURI().getPath();
-        String rest = path.substring("/api/selection".length());
-        try {
-            if (method.equals("GET") && rest.isEmpty()) {
-                reply(ex, 200, "application/json", selection.toJson());
-            } else if (method.equals("POST") && rest.isEmpty()) {
-                String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-                Matcher m = ID_BODY.matcher(body);
-                if (!m.find()) { reply(ex, 400, "application/json", "{\"error\":\"id required\"}"); return; }
-                if (selection.add(Integer.parseInt(m.group(1)))) hub.broadcastSelection(selection.toJson());
-                reply(ex, 200, "application/json", selection.toJson());
-            } else if (method.equals("PUT") && rest.isEmpty()) {
-                String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-                Matcher m = IDS_BODY.matcher(body);
-                if (!m.find()) { reply(ex, 400, "application/json", "{\"error\":\"ids required\"}"); return; }
-                List<Integer> ids = new ArrayList<>();
-                Matcher n = NUMBER.matcher(m.group(1));
-                while (n.find()) ids.add(Integer.parseInt(n.group()));
-                selection.replaceAll(ids);
-                hub.broadcastSelection(selection.toJson());
-                reply(ex, 200, "application/json", selection.toJson());
-            } else if (method.equals("DELETE") && rest.matches("/\\d+")) {
-                if (selection.remove(Integer.parseInt(rest.substring(1)))) hub.broadcastSelection(selection.toJson());
-                reply(ex, 200, "application/json", selection.toJson());
-            } else {
-                reply(ex, 404, "application/json", "{\"error\":\"not found\"}");
-            }
-        } catch (NumberFormatException e) {
-            reply(ex, 400, "application/json", "{\"error\":\"bad id\"}");
+        if (!ex.getRequestURI().getPath().equals("/api/selection")) {
+            reply(ex, 404, "application/json", "{\"error\":\"not found\"}");
+        } else if (method.equals("GET")) {
+            reply(ex, 200, "application/json; charset=utf-8", selection.toJson());
+        } else if (method.equals("PUT")) {
+            saveBoard(ex);
+        } else {
+            reply(ex, 405, "application/json", "{\"error\":\"method not allowed\"}");
         }
+    }
+
+    /** Stores the whole board (a JSON array) and pushes it to every open widget. */
+    private void saveBoard(HttpExchange ex) throws IOException {
+        String type = ex.getRequestHeaders().getFirst("Content-Type");
+        if (type == null || !type.startsWith("application/json")) {
+            reply(ex, 415, "application/json", "{\"error\":\"JSON required\"}");
+            return;
+        }
+        byte[] body = ex.getRequestBody().readNBytes(MAX_BOARD_BYTES + 1);
+        // Line breaks would split the Server-Sent Events frame; JSON strings cannot hold raw ones.
+        String json = new String(body, StandardCharsets.UTF_8).replace("\r", "").replace("\n", "").trim();
+        if (body.length > MAX_BOARD_BYTES || !json.startsWith("[") || !json.endsWith("]")) {
+            reply(ex, 400, "application/json", "{\"error\":\"bad list\"}");
+            return;
+        }
+        // Store and broadcast together so widgets receive changes in the order they were saved.
+        synchronized (selection) {
+            selection.replace(json);
+            hub.broadcastSelection(json);
+        }
+        reply(ex, 200, "application/json; charset=utf-8", json);
     }
 
     /** Saves the list sent by the widget into the user's Downloads folder. */

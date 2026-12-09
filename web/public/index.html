@@ -16,10 +16,17 @@
       </div>
       <button id="menu-btn" type="button" aria-label="Menu" aria-expanded="false">☰</button>
       <div id="menu" hidden>
+        <button type="button" data-action="separator">Add separator</button>
         <button type="button" data-action="import">Import</button>
         <button type="button" data-action="export">Export</button>
         <input type="file" accept=".json,application/json" hidden>
       </div>
+      <form id="separator-form" hidden>
+        <input name="label" type="text" maxlength="40" placeholder="Separator name" aria-label="Separator name" autocomplete="off">
+        <input name="color" type="color" aria-label="Separator colour">
+        <button type="submit">Save</button>
+        <button type="button" data-action="cancel">Cancel</button>
+      </form>
     </header>
     <section id="board" aria-label="Selected Pokémon"></section>
     <div id="toast" role="status" hidden></div>

@@ -89,8 +89,12 @@ normal browser window on the same computer and use it there. The stream source s
 | Remove it | Click the red **X**. |
 | Hide the X without deleting | Click the image again, or click an empty part of the widget. |
 | Add the same Pokémon twice | Not possible: it is already on the board (shown dimmed in the search list). |
-| Export the list | Click **☰ → Export**. A `pokemon-list-<date>_<time>.json` file is saved to your Downloads folder. |
-| Import a list | Click **☰ → Import** and pick a `.json` file. It **replaces** the current list. If the file picker does not open in Streamlabs, use the widget in a normal browser window. |
+| Add a separator | Click **☰ → Add separator**, type a name, pick a colour and press **Save**. Pokémon you add afterwards appear below it. |
+| Rename or recolour a separator | Double-click it. |
+| Remove a separator | Click it, then click the red **X**. The Pokémon above and below it join into one group. |
+| Reorder | Drag a Pokémon or a separator and drop it where you want it. A white line shows where it will land. |
+| Export the list | Click **☰ → Export**. A `pokemon-list-<date>_<time>.json` file is saved to your Downloads folder, including separators with their names and colours. |
+| Import a list | Click **☰ → Import** and pick a `.json` file. It **replaces** the current list and separators. Files exported by older versions still work. If the file picker does not open in Streamlabs, use the widget in a normal browser window. |
 
 Forms are searchable too, e.g. `pikachu-rock-star`, `charizard-mega-x`. Spaces in the search act as dashes.
 
@@ -114,7 +118,7 @@ Forms are searchable too, e.g. `pikachu-rock-star`, `charizard-mega-x`. Spaces i
 ## Project layout
 ```
 server/src/tracker/   Java: Main (HTTP + routes), PokemonService, SelectionStore, EventHub (live sync)
-web/src/              TypeScript: main, api, search, board, layout (fit algorithm), menu, transfer, toast
+web/src/              TypeScript: main, api, search, board, layout (fit algorithm), menu, separator-form, transfer, toast
 web/public/           index.html, style.css, js/ (compiled output)
 data/                 pokemon-cache.json, selection.json (created at runtime)
 build.ps1 / run.ps1   build and start scripts
@@ -122,9 +126,7 @@ build.ps1 / run.ps1   build and start scripts
 
 ## API (for reference)
 - `GET /api/pokemon`: list of `{id, name, image}`
-- `GET /api/selection`: selected ids
-- `POST /api/selection` with `{"id": 25}`: add
-- `DELETE /api/selection/{id}`: remove
-- `PUT /api/selection` with `{"ids": [25, 6]}`: replace the whole list
+- `GET /api/selection`: the board, an ordered list of `{"type":"pokemon","id":25}` and `{"type":"separator","key":"a1","label":"Box 2","color":"#e53935"}`
+- `PUT /api/selection` with such a list: replace the whole board
 - `POST /api/export` with a JSON object: save it to the Downloads folder
 - `GET /api/events`: live updates (Server-Sent Events)
