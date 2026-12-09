@@ -10,6 +10,11 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
@@ -26,6 +31,10 @@ public final class Main {
             "ico", "image/x-icon");
 
     private static final Pattern ID_BODY = Pattern.compile("\"id\"\\s*:\\s*(\\d+)");
+
+    private static final Pattern IDS_BODY = Pattern.compile("\"ids\"\\s*:\\s*\\[([\\d\\s,]*)]");
+    private static final Pattern NUMBER = Pattern.compile("\\d+");
+    private static final int MAX_EXPORT_BYTES = 1_000_000;
 
     private final Path webRoot;
     private final PokemonService pokemon;
@@ -49,6 +58,7 @@ public final class Main {
         server.createContext("/api/events", app::handleEvents);
         server.createContext("/api/pokemon", app::handlePokemon);
         server.createContext("/api/selection", app::handleSelection);
+        server.createContext("/api/export", app::handleExport);
         server.createContext("/", app::handleStatic);
         server.setExecutor(Executors.newCachedThreadPool());
         server.start();
@@ -81,6 +91,16 @@ public final class Main {
                 if (!m.find()) { reply(ex, 400, "application/json", "{\"error\":\"id required\"}"); return; }
                 if (selection.add(Integer.parseInt(m.group(1)))) hub.broadcastSelection(selection.toJson());
                 reply(ex, 200, "application/json", selection.toJson());
+            } else if (method.equals("PUT") && rest.isEmpty()) {
+                String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                Matcher m = IDS_BODY.matcher(body);
+                if (!m.find()) { reply(ex, 400, "application/json", "{\"error\":\"ids required\"}"); return; }
+                List<Integer> ids = new ArrayList<>();
+                Matcher n = NUMBER.matcher(m.group(1));
+                while (n.find()) ids.add(Integer.parseInt(n.group()));
+                selection.replaceAll(ids);
+                hub.broadcastSelection(selection.toJson());
+                reply(ex, 200, "application/json", selection.toJson());
             } else if (method.equals("DELETE") && rest.matches("/\\d+")) {
                 if (selection.remove(Integer.parseInt(rest.substring(1)))) hub.broadcastSelection(selection.toJson());
                 reply(ex, 200, "application/json", selection.toJson());
@@ -89,6 +109,38 @@ public final class Main {
             }
         } catch (NumberFormatException e) {
             reply(ex, 400, "application/json", "{\"error\":\"bad id\"}");
+        }
+    }
+
+    /** Saves the list sent by the widget into the user's Downloads folder. */
+    private void handleExport(HttpExchange ex) throws IOException {
+        if (!ex.getRequestMethod().equals("POST")) {
+            reply(ex, 405, "application/json", "{\"error\":\"method not allowed\"}");
+            return;
+        }
+        // Requiring a JSON content type stops other websites from writing files through this endpoint.
+        String type = ex.getRequestHeaders().getFirst("Content-Type");
+        if (type == null || !type.startsWith("application/json")) {
+            reply(ex, 415, "application/json", "{\"error\":\"JSON required\"}");
+            return;
+        }
+        byte[] body = ex.getRequestBody().readNBytes(MAX_EXPORT_BYTES + 1);
+        if (body.length == 0 || body.length > MAX_EXPORT_BYTES || body[0] != '{') {
+            reply(ex, 400, "application/json", "{\"error\":\"bad export\"}");
+            return;
+        }
+        try {
+            Path dir = Path.of(System.getProperty("user.home"), "Downloads");
+            Files.createDirectories(dir);
+            String base = "pokemon-list-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"));
+            Path file = dir.resolve(base + ".json");
+            for (int i = 2; Files.exists(file); i++) file = dir.resolve(base + "-" + i + ".json");
+            Files.write(file, body, StandardOpenOption.CREATE_NEW);
+            String escaped = file.toString().replace("\\", "\\\\").replace("\"", "\\\"");
+            reply(ex, 200, "application/json; charset=utf-8", "{\"file\":\"" + escaped + "\"}");
+        } catch (IOException e) {
+            System.err.println("Could not export list: " + e.getMessage());
+            reply(ex, 500, "application/json", "{\"error\":\"could not write file\"}");
         }
     }
 

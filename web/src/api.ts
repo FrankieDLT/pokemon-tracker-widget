@@ -25,6 +25,23 @@ export const addSelection = (id: number): Promise<number[]> =>
 export const removeSelection = (id: number): Promise<number[]> =>
   fetch(`/api/selection/${id}`, { method: "DELETE" }).then((r) => json<number[]>(r));
 
+export const replaceSelection = (ids: number[]): Promise<number[]> =>
+  fetch("/api/selection", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  }).then((r) => json<number[]>(r));
+
+/** Writes the list to the Downloads folder and resolves with the saved file path. */
+export const exportList = (body: string): Promise<string> =>
+  fetch("/api/export", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body,
+  })
+    .then((r) => json<{ file: string }>(r))
+    .then((r) => r.file);
+
 /** Subscribes to selection changes pushed by the server (keeps overlay and dock in sync). */
 export function onSelectionEvents(handler: (ids: number[]) => void): void {
   const es = new EventSource("/api/events");

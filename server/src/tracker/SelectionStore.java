@@ -32,6 +32,15 @@ public final class SelectionStore {
         return removed;
     }
 
+    /** Replaces the whole list, keeping the given order and dropping duplicates. */
+    public synchronized void replaceAll(List<Integer> newIds) {
+        ids.clear();
+        for (Integer id : newIds) {
+            if (!ids.contains(id)) ids.add(id);
+        }
+        save();
+    }
+
     public synchronized String toJson() {
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < ids.size(); i++) {

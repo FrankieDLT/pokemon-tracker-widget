@@ -89,6 +89,8 @@ normal browser window on the same computer and use it there. The stream source s
 | Remove it | Click the red **X**. |
 | Hide the X without deleting | Click the image again, or click an empty part of the widget. |
 | Add the same Pokémon twice | Not possible: it is already on the board (shown dimmed in the search list). |
+| Export the list | Click **☰ → Export**. A `pokemon-list-<date>_<time>.json` file is saved to your Downloads folder. |
+| Import a list | Click **☰ → Import** and pick a `.json` file. It **replaces** the current list. If the file picker does not open in Streamlabs, use the widget in a normal browser window. |
 
 Forms are searchable too, e.g. `pikachu-rock-star`, `charizard-mega-x`. Spaces in the search act as dashes.
 
@@ -105,13 +107,14 @@ Forms are searchable too, e.g. `pikachu-rock-star`, `charizard-mega-x`. Spaces i
 - **Images look small.** That is expected with many Pokémon: the more you add, the smaller each gets so all fit.
   Make the source bigger in Streamlabs to enlarge them.
 - **Start a new list.** Remove images with the X, or stop the server and delete `data/selection.json`.
+  Export first if you want to restore the old list later.
 - **Change the code.** Edit files in `web/src` (TypeScript) or `server/src` (Java), then run `./build.ps1` again.
   `npm run watch` inside `web/` recompiles TypeScript automatically.
 
 ## Project layout
 ```
 server/src/tracker/   Java: Main (HTTP + routes), PokemonService, SelectionStore, EventHub (live sync)
-web/src/              TypeScript: main, api, search, board, layout (fit algorithm)
+web/src/              TypeScript: main, api, search, board, layout (fit algorithm), menu, transfer, toast
 web/public/           index.html, style.css, js/ (compiled output)
 data/                 pokemon-cache.json, selection.json (created at runtime)
 build.ps1 / run.ps1   build and start scripts
@@ -122,4 +125,6 @@ build.ps1 / run.ps1   build and start scripts
 - `GET /api/selection`: selected ids
 - `POST /api/selection` with `{"id": 25}`: add
 - `DELETE /api/selection/{id}`: remove
+- `PUT /api/selection` with `{"ids": [25, 6]}`: replace the whole list
+- `POST /api/export` with a JSON object: save it to the Downloads folder
 - `GET /api/events`: live updates (Server-Sent Events)

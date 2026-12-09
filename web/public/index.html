@@ -9,11 +9,20 @@
 </head>
 <body>
   <main id="widget">
-    <div id="search-wrap">
-      <input id="search" type="text" placeholder="Search Pokémon…" autocomplete="off" spellcheck="false">
-      <ul id="results" hidden></ul>
-    </div>
+    <header id="topbar">
+      <div id="search-wrap">
+        <input id="search" type="text" placeholder="Search Pokémon…" autocomplete="off" spellcheck="false">
+        <ul id="results" hidden></ul>
+      </div>
+      <button id="menu-btn" type="button" aria-label="Menu" aria-expanded="false">☰</button>
+      <div id="menu" hidden>
+        <button type="button" data-action="import">Import</button>
+        <button type="button" data-action="export">Export</button>
+        <input type="file" accept=".json,application/json" hidden>
+      </div>
+    </header>
     <section id="board" aria-label="Selected Pokémon"></section>
+    <div id="toast" role="status" hidden></div>
   </main>
   <script type="module" src="js/main.js"></script>
 </body>
